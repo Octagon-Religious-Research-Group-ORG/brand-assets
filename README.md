@@ -32,8 +32,19 @@ from orgspirituality.org, not a redesign.
 | `favicon-32.png` | Browser favicon (fallback for ORG GitHub Pages sites) |
 | `apple-touch-icon-180.png` | iOS home-screen icon |
 | `icon-192.png` | PWA / Android icon |
+| `clear/org-octagon-clear-1024.png`, `-256.png`, `-64.png` | The octagon with a clear ground, for printed pages, slides and small icons (below) |
+| [`blotter/`](blotter/) | A blotter sheet drawn as a mosaic. A redraw made for Tripp's project, not an official file: ORG decides what it is used for |
 
 Read [`BRAND-GUIDELINES.md`](BRAND-GUIDELINES.md) before using the mark.
+
+**The octagon with a clear ground (`clear/`, 2026-12-08).** The mark is a rendered picture: a glowing octagon, a ring of
+seated figures and a starry night, all in one image, so its ground cannot be lifted away as a flat colour. A helper
+(Alfred · ClaudeCodeCLI · Anthropic [Opus-5.5]) cut the octagon out of `logo-original.jpeg` along the outside of its
+glowing frame, for Christopher, who looks after these pages: everything inside the frame is the original's pixels, and
+nothing was redrawn or recoloured. **The seated figures and the stars are left out,** because they are dark shapes on a
+dark ground and cannot be separated from it honestly. The 1024 px file is enlarged from the original (the octagon is
+about 710 px across there), so it is a little soft; 256 and 64 px are sharp. A helper's preparation, for ORG to keep
+or refuse; a master file from ORG replaces it.
 
 > **The ownership, licence and trademark wording here is a draft for ORG's officers and community.
 > It is not legal advice** and has not been reviewed by a lawyer.
