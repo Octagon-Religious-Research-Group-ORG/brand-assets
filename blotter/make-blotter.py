@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""make-blotter.py: a square blotter sheet for ORG, drawn as a mosaic.
+"""make-blotter.py: square blotter sheets for ORG, in four designs.
 
-    python3 -I make-blotter.py                     25 x 25 tabs on a 7.5 inch square
-    python3 -I make-blotter.py --grid 30           30 x 30 tabs (the common 900)
-    python3 -I make-blotter.py --size 190mm        another sheet size (in, mm, cm or pt)
-    python3 -I make-blotter.py --guides            adds the perforation lines, as a layer of their own
-    python3 -I make-blotter.py --out /tmp/sheet    writes /tmp/sheet.svg and /tmp/sheet.pdf
+    python3 -I make-blotter.py                              the Mosaic, 25 x 25 tabs of 0.3 inch: the first sheet, 7.5 inches
+    python3 -I make-blotter.py --grid 30 --guides           the Mosaic, 30 x 30 quarter-inch tabs (7.5 inches), with the guides
+    python3 -I make-blotter.py --design facets --grid 10    another design (mosaic, facets, wave or circle), 2.5 inches
+    python3 -I make-blotter.py --grid 30 --tab 0.3in        another tab size (in, mm, cm or pt); or --size for the whole sheet
+    python3 -I make-blotter.py --guides                     adds the perforation lines, as a layer of their own
+    python3 -I make-blotter.py --out /tmp/sheet             writes /tmp/sheet.svg and /tmp/sheet.pdf
+    python3 -I make-blotter.py --all                        every sheet kept beside this script, as it is kept
 
 Standard library only. It writes two files that hold the same drawing: an SVG, and a PDF at the exact size for print.
 
-Every tab is a complete small mark: ORG's octagon (eight wedges, a frame, spokes, a core with a light in it), and in
+The Mosaic, the first design: every tab is a complete small mark: ORG's octagon (eight wedges, a frame, spokes, a core with a light in it), and in
 each of the tab's four corners one seated figure with its head toward the corner. The fills shift from tab to tab,
 so that from arm's length the whole sheet is one large octagon. The sheet is drawn the way a tab is: night round
 the outside, a frame one tab wide, eight wedges between spokes, an inner frame, a core with a light in it.
@@ -19,6 +21,8 @@ Where things come from:
   the figure    one of the sixteen seated figures of logo-original.jpeg, redrawn by hand as one clean path
   the colours   the banner's eight wedge colours, the night and paper tones of ORG's two banners, and ORG's
                 emerald row in my-template's TONES.md. Every fill is a mix of those; nothing is white.
+
+The other three designs, Facets, Wave and Circle, are described where they are drawn, below.
 
 A redraw made for Tripp's project. ORG decides what it is used for.
 """
@@ -271,9 +275,31 @@ def place(col, row, n):
     return "wedge", j, near
 
 
+SMALL = 16          # below this many tabs a side, the large octagon is drawn the small way (place_small)
+
+
+def place_small(col, row, n):
+    """place() for a small sheet. At 10 tabs a side, lines one tab wide would take most of the picture and leave each
+    wedge a tab or two. So the large octagon drops its spokes and its inner frame, and its wedges meet colour to
+    colour; its frame is the outermost ring of tabs, drawn as a rim: the wedge's own colours on ORG's light ground,
+    so the frame reads as light and the wedges still run out to the edge. The middle tabs are the light in the core."""
+    x, y = col + 0.5 - n / 2.0, row + 0.5 - n / 2.0
+    dots = [nx * x + ny * y for nx, ny in NORMALS]
+    j = max(range(8), key=lambda k: (round(dots[k], 6), -k))
+    r, half = dots[j], n / 2.0
+    if r > half + 1e-6:
+        return "night", j, r - (half - 0.5)
+    if r > half - 1.0 + 1e-6:
+        return "rim", j, 0.0
+    d = math.hypot(x, y)
+    if d < 1.0:
+        return "light", j, d
+    return "wedge", j, 1.0
+
+
 def tab_colours(col, row, n):
     """The fill of every piece of the tab in column col, row row of an n x n sheet, as hex strings."""
-    kind, j, depth = place(col, row, n)
+    kind, j, depth = (place_small if n < SMALL else place)(col, row, n)
     hue = W[j]
     out = {}
     if kind == "night":                       # the mark as it is on ORG's night ground, with emerald for its light
@@ -291,6 +317,13 @@ def tab_colours(col, row, n):
             out["w%d" % i] = mix(W[i], C_PAPER, 0.54)
         ground = paper
         heart = mix(paper, C_PAPER, 0.25)
+        glow = mix(C_ACCENT, C_INK, 0.25)
+    elif kind == "rim":                       # a small sheet's frame: the wedge's leaning colours on the light ground
+        body = mix(hue, C_PAPER, 0.10)
+        for i in range(8):
+            out["w%d" % i] = lean(i, body, 0.66, 0.50, 0.26)
+        ground = mix(mix(C_LAV, C_PAPER, 0.48), hue, 0.12)
+        heart = mix(ground, C_PAPER, 0.25)
         glow = mix(C_ACCENT, C_INK, 0.25)
     else:                                     # inside a large wedge, or the core: the eight colours lean to one
         if kind == "core":
@@ -452,42 +485,677 @@ def write_pdf(path, n, size_pt, guides, tabs):
         fh.write(bytes(out))
 
 
+# ================================================================ three more designs, on one shared drawing model
+# The Mosaic above paints the same twenty pieces in every tab. The other designs turn, scale and move their pieces,
+# and one draws across the perforations, so they share a simpler model: a shape is defined once (a stamp) and
+# placed many times, each time with a matrix and a colour. The SVG and the PDF are written from the same list.
+
+def mmul(m, k):
+    """The matrix that applies k first, then m."""
+    a, b, c, d, e, f = m
+    A, B, C, D, E, F = k
+    return (a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f)
+
+
+def move(x, y):
+    return (1.0, 0.0, 0.0, 1.0, x, y)
+
+
+def scale(s):
+    return (s, 0.0, 0.0, s, 0.0, 0.0)
+
+
+def turn(deg):
+    """A turn clockwise on the page (y runs down)."""
+    t = math.radians(deg)
+    return (math.cos(t), math.sin(t), -math.sin(t), math.cos(t), 0.0, 0.0)
+
+
+def at(deg, r, cx=50.0, cy=50.0):
+    """The point r from (cx, cy), deg degrees clockwise from straight up."""
+    t = math.radians(deg)
+    return (cx + r * math.sin(t), cy - r * math.cos(t))
+
+
+def corners8(apothem, cx=50.0, cy=50.0):
+    """An octagon's corners, corner k at 45k + 22.5 degrees, so its sides face up, down, left and right.
+    Side k faces 45k degrees and runs from corner k - 1 to corner k."""
+    r = apothem / math.cos(math.pi / 8)
+    return [at(45 * k + 22.5, r, cx, cy) for k in range(8)]
+
+
+def octnorm(x, y):
+    """How far out (x, y) is, measured the octagon's way: its largest distance along the eight sides' normals."""
+    return max(abs(x), abs(y), (abs(x) + abs(y)) * math.sqrt(0.5))
+
+
+def sector(x, y):
+    """Which of the eight wedges (0 the top one, then clockwise) the direction of (x, y) falls in."""
+    return int(((math.degrees(math.atan2(x, -y)) + 22.5) % 360.0) // 45.0) % 8
+
+
+def tabhash(col, row, n, salt=0):
+    """A fixed number from 0 to 1 for a tab. No randomness: the same sheet is drawn on every run."""
+    h = ((col + 1) * 73856093) ^ ((row + 1) * 19349663) ^ (n * 83492791) ^ ((salt + 1) * 2654435761)
+    h &= 0xffffffff
+    h = ((h ^ (h >> 15)) * 2246822519) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 3266489917) & 0xffffffff
+    h ^= h >> 16
+    return (h & 0xffffff) / float(0x1000000)
+
+
+def hue_at(t):
+    """A colour on the ring of the eight wedge colours: t = 0 is the top wedge's, 1 the next one's, and so on."""
+    t %= 8.0
+    i = int(t)
+    return mix(W[i], W[(i + 1) % 8], t - i)
+
+
+def clip_square(poly, side):
+    """A polygon cut to the sheet's square (Sutherland and Hodgman)."""
+    def cut(pts, inside, meet):
+        out = []
+        for i, p in enumerate(pts):
+            q = pts[i - 1]
+            if inside(p):
+                if not inside(q):
+                    out.append(meet(q, p))
+                out.append(p)
+            elif inside(q):
+                out.append(meet(q, p))
+        return out
+
+    def at_x(x0):
+        return lambda q, p: (x0, q[1] + (p[1] - q[1]) * (x0 - q[0]) / (p[0] - q[0]))
+
+    def at_y(y0):
+        return lambda q, p: (q[0] + (p[0] - q[0]) * (y0 - q[1]) / (p[1] - q[1]), y0)
+
+    for inside, meet in ((lambda p: p[0] >= 0.0, at_x(0.0)), (lambda p: p[0] <= side, at_x(side)),
+                         (lambda p: p[1] >= 0.0, at_y(0.0)), (lambda p: p[1] <= side, at_y(side))):
+        poly = cut(poly, inside, meet)
+        if not poly:
+            break
+    return poly
+
+
+FIG_STAMP = [("c", [tuple((x * 100.0, y * 100.0) for x, y in c) for c in loop]) for loop in FIG_LOOPS]
+TAB_SQUARE = [("p", [(-EPS, -EPS), (TAB + EPS, -EPS), (TAB + EPS, TAB + EPS), (-EPS, TAB + EPS)])]
+
+
+def sitter(cx, cy, height, deg=0.0):
+    """Where the figure stamp (100 tall, its base on y = 0) goes: its middle at (cx, cy), its head turned deg degrees
+    clockwise from straight up."""
+    return mmul(move(cx, cy), mmul(turn(deg), mmul(move(0.0, height / 2.0), scale(height / 100.0))))
+
+
+class Sheet:
+    """A sheet drawn with stamps: each shape is defined once and placed with a matrix and a colour."""
+
+    def __init__(self, n, name, desc):
+        self.n, self.name, self.desc = n, name, desc
+        self.stamps, self.known, self.groups = [], set(), []
+
+    def stamp(self, sid, paths, mode="fill", width=0.0):
+        """paths: ("p", polygon), ("l", open line) or ("c", closed loop of cubics). mode: fill, evenodd or stroke."""
+        if sid not in self.known:
+            self.known.add(sid)
+            self.stamps.append((sid, mode, width, paths))
+        return sid
+
+    def group(self, tx, ty, items):
+        """items: (stamp, matrix or None, hex colour), painted in this order, the whole group moved by (tx, ty)."""
+        self.groups.append((tx, ty, items))
+
+
+def num4(v):
+    s = ("%.4f" % v).rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def mfmt(m):
+    return " ".join([num4(v) for v in m[:4]] + [num(v) for v in m[4:]])
+
+
+def svg_d(paths):
+    d = []
+    for kind, pts in paths:
+        if kind == "c":
+            d.append("M%s %s" % (num(pts[0][0][0]), num(pts[0][0][1])))
+            for _, c1, c2, p3 in pts:
+                d.append("C" + " ".join("%s %s" % (num(x), num(y)) for x, y in (c1, c2, p3)))
+            d.append("Z")
+        else:
+            d.append("M%s %sL" % (num(pts[0][0]), num(pts[0][1])) +
+                     " ".join("%s %s" % (num(x), num(y)) for x, y in pts[1:]) + ("Z" if kind == "p" else ""))
+    return "".join(d)
+
+
+def pdf_ops(paths):
+    f = lambda p: "%s %s" % (num(p[0]), num(p[1]))
+    o = []
+    for kind, pts in paths:
+        if kind == "c":
+            o.append(f(pts[0][0]) + " m")
+            for _, c1, c2, p3 in pts:
+                o.append("%s %s %s c" % (f(c1), f(c2), f(p3)))
+            o.append("h")
+        else:
+            o.append(f(pts[0]) + " m " + " ".join(f(p) + " l" for p in pts[1:]) + (" h" if kind == "p" else ""))
+    return " ".join(o)
+
+
+def bbox(paths, pad):
+    xs, ys = [], []
+    for kind, pts in paths:
+        for p in ([q for c in pts for q in c] if kind == "c" else pts):
+            xs.append(p[0])
+            ys.append(p[1])
+    return (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
+
+
+def guide_lines(n):
+    side = n * TAB
+    return side, "".join("M%s 0V%sM0 %sH%s" % (num(i * TAB), num(side), num(i * TAB), num(side)) for i in range(1, n))
+
+
+def write_sheet_svg(path, sh, size_pt, guides):
+    n = sh.n
+    side = n * TAB
+    inch = num(size_pt / 72.0)
+    stroke = set(sid for sid, mode, _, _ in sh.stamps if mode == "stroke")
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+         'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+         'width="%sin" height="%sin" viewBox="0 0 %s %s" role="img" aria-labelledby="sheet-title sheet-desc">'
+         % (inch, inch, num(side), num(side)),
+         '<title id="sheet-title">ORG blotter sheet, %s, %d by %d tabs</title>' % (sh.name, n, n),
+         '<desc id="sheet-desc">A square sheet of %d tabs. %s A drawing made for Tripp\'s project, an idea for ORG\'s '
+         'officers: ORG decides what it is used for.</desc>' % (n * n, sh.desc),
+         "<defs>"]
+    for sid, mode, width, paths in sh.stamps:
+        if mode == "stroke":
+            o.append('<path id="%s" fill="none" stroke-width="%s" stroke-linejoin="round" stroke-linecap="round" d="%s"/>'
+                     % (sid, num(width), svg_d(paths)))
+        else:
+            o.append('<path id="%s"%s d="%s"/>' % (sid, ' fill-rule="evenodd"' if mode == "evenodd" else "", svg_d(paths)))
+    o.append("</defs>")
+    o.append('<rect width="%s" height="%s" fill="#%s"/>' % (num(side), num(side), NIGHT))
+    o.append('<g id="artwork" inkscape:groupmode="layer" inkscape:label="Artwork">')
+    for tx, ty, items in sh.groups:
+        uses = "".join('<use xlink:href="#%s"%s %s="#%s"/>'
+                       % (sid, (' transform="matrix(%s)"' % mfmt(m)) if m else "", "stroke" if sid in stroke else "fill", c)
+                       for sid, m, c in items)
+        o.append('<g transform="translate(%s %s)">%s</g>' % (num(tx), num(ty), uses) if (tx or ty) else uses)
+    o.append("</g>")
+    if guides:
+        side, d = guide_lines(n)
+        o.append('<g id="perforation-guides" inkscape:groupmode="layer" inkscape:label="Perforation guides" fill="none" stroke-linecap="round">'
+                 '<path d="%s" stroke="#%s" stroke-width="1.5"/>'
+                 '<path d="%s" stroke="#%s" stroke-width="1.5" stroke-dasharray="0 %s"/></g>' % (d, NIGHT, d, EMERALD_TINT, num(GUIDE_GAP)))
+    o.append("</svg>")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(o) + "\n")
+
+
+def write_sheet_pdf(path, sh, size_pt, guides):
+    n = sh.n
+    side = n * TAB
+    s = size_pt / side
+    objs = {}
+    first_form = 6 if guides else 5
+    stroke = set()
+    for i, (sid, mode, width, paths) in enumerate(sh.stamps):
+        ops = pdf_ops(paths)
+        if mode == "stroke":
+            stroke.add(sid)
+            body = "%s w 1 j 1 J %s S" % (num(width), ops)
+        else:
+            body = ops + (" f*" if mode == "evenodd" else " f")
+        z = zlib.compress(body.encode("ascii"), 9)
+        box = " ".join(num(v) for v in bbox(paths, width + 1.0))
+        objs[first_form + i] = (("<< /Type /XObject /Subtype /Form /BBox [%s] /Resources << >> /Filter /FlateDecode /Length %d >>\nstream\n"
+                                 % (box, len(z))).encode("ascii") + z + b"\nendstream")
+    hexc = lambda h: " ".join("%.4g" % (int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+    c = ["%.6f 0 0 %.6f 0 %s cm" % (s, -s, num(size_pt)),
+         "%s rg 0 0 %s %s re f" % (hexc(NIGHT), num(side), num(side))]
+    for tx, ty, items in sh.groups:
+        ops = ["q 1 0 0 1 %s %s cm" % (num(tx), num(ty))] if (tx or ty) else []
+        for sid, m, col in items:
+            op = "%s %s /%s Do" % (hexc(col), "RG" if sid in stroke else "rg", sid)
+            ops.append("q %s cm %s Q" % (mfmt(m), op) if m else op)
+        if tx or ty:
+            ops.append("Q")
+        c.append(" ".join(ops))
+    if guides:
+        lines = " ".join("%s 0 m %s %s l 0 %s m %s %s l" % (num(i * TAB), num(i * TAB), num(side), num(i * TAB), num(side), num(i * TAB))
+                         for i in range(1, n))
+        c.append("/OC /guides BDC 1.5 w 1 J %s RG %s S [0 %s] 0 d %s RG %s S EMC"
+                 % (hexc(NIGHT), lines, num(GUIDE_GAP), hexc(EMERALD_TINT), lines))
+    content = zlib.compress("\n".join(c).encode("ascii"), 9)
+    xobj = " ".join("/%s %d 0 R" % (sid, first_form + i) for i, (sid, _, _, _) in enumerate(sh.stamps))
+    props = " /Properties << /guides 5 0 R >>" if guides else ""
+    ocp = " /OCProperties << /OCGs [5 0 R] /D << /Order [5 0 R] /ON [5 0 R] >> >>" if guides else ""
+    objs[1] = ("<< /Type /Catalog /Pages 2 0 R%s >>" % ocp).encode("ascii")
+    objs[2] = b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>"
+    box = "[0 0 %s %s]" % (num(size_pt), num(size_pt))
+    objs[3] = ("<< /Type /Page /Parent 2 0 R /MediaBox %s /TrimBox %s /Resources << /XObject << %s >>%s >> /Contents 4 0 R >>"
+               % (box, box, xobj, props)).encode("ascii")
+    objs[4] = (b"<< /Filter /FlateDecode /Length %d >>\nstream\n" % len(content)) + content + b"\nendstream"
+    if guides:
+        objs[5] = b"<< /Type /OCG /Name (Perforation guides) >>"
+    info = max(objs) + 1
+    objs[info] = ("<< /Title (ORG blotter sheet, %s, %d by %d tabs) /Creator (make-blotter.py) >>" % (sh.name, n, n)).encode("ascii")
+    out = bytearray(b"%PDF-1.5\n%\xe2\xe3\xcf\xd3\n")
+    offsets = {}
+    for k in sorted(objs):
+        offsets[k] = len(out)
+        out += b"%d 0 obj\n" % k + objs[k] + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (info + 1)
+    for k in range(1, info + 1):
+        out += b"%010d 00000 n \n" % offsets[k]
+    out += b"trailer\n<< /Size %d /Root 1 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (info + 1, info, xref)
+    with open(path, "wb") as fh:
+        fh.write(bytes(out))
+
+
+# ---------------------------------------------------------------- Facets: one large jewel, every tab a small one
+# Every tab is a jewel seen from above, cut the way a brilliant is cut: an octagonal table, eight star facets on its
+# sides, eight kites and sixteen girdle facets. The light sits above the middle of the sheet, so in every tab the
+# facets that face the middle are lit and the far ones are in shade, and which facet flashes changes from tab to tab.
+# Each jewel takes its colour from the large jewel under the middle of its tab: eight wedges in the eight colours, a
+# pale table in the middle, and night in the four corners; where the large jewel's edge crosses a tab, the pieces
+# outside it are night. The large jewel is brightest under the light and dimmer toward its rim. In each tab's
+# table sits one figure.
+FC_GIRDLE, FC_TABLE, FC_STAR = 47.0, 20.0, 33.0      # one tab's jewel: the girdle, the table, the tips of the stars
+FC_RISE_TABLE, FC_RISE_STAR = 15.0, 8.0              # how high the table and the star tips stand above the girdle
+FC_FIG = 27.0                                        # the figure in the table
+
+
+def facets_cut():
+    """One tab's jewel: (name, outline, corners in 3-D), the table first."""
+    g, t = corners8(FC_GIRDLE), corners8(FC_TABLE)
+    s = [at(45 * k, FC_STAR) for k in range(8)]
+    up = lambda p, z: (p[0], p[1], z)
+    T, S = FC_RISE_TABLE, FC_RISE_STAR
+    out = [("t", t, [up(p, T) for p in t])]
+    for k in range(8):
+        out.append(("s%d" % k, [t[k - 1], s[k], t[k]], [up(t[k - 1], T), up(s[k], S), up(t[k], T)]))
+    for k in range(8):
+        k1 = (k + 1) % 8
+        out.append(("k%d" % k, [t[k], s[k], g[k], s[k1]], [up(t[k], T), up(s[k], S), up(g[k], 0), up(s[k1], S)]))
+    for k in range(8):
+        m = ((g[k - 1][0] + g[k][0]) / 2.0, (g[k - 1][1] + g[k][1]) / 2.0)
+        out.append(("g%d" % (2 * k), [s[k], g[k - 1], m], [up(s[k], S), up(g[k - 1], 0), up(m, 0)]))
+        out.append(("g%d" % (2 * k + 1), [s[k], m, g[k]], [up(s[k], S), up(m, 0), up(g[k], 0)]))
+    return out
+
+
+def facing(pts):
+    """The way a facet faces (Newell's method), turned to face up."""
+    nx = ny = nz = 0.0
+    for i, (x, y, z) in enumerate(pts):
+        X, Y, Z = pts[(i + 1) % len(pts)]
+        nx += (y - Y) * (z + Z)
+        ny += (z - Z) * (x + X)
+        nz += (x - X) * (y + Y)
+    if nz < 0:
+        nx, ny, nz = -nx, -ny, -nz
+    k = math.sqrt(nx * nx + ny * ny + nz * nz)
+    return (nx / k, ny / k, nz / k)
+
+
+def unit(v):
+    k = math.sqrt(sum(x * x for x in v))
+    return tuple(x / k for x in v)
+
+
+def facets_big(x, y, n):
+    """The large jewel at (x, y), in tabs from the middle of the sheet: (kind, colour in OKLab). A pale table in the
+    middle, in the banner's proportion, and eight wedges in the eight colours; night outside."""
+    outer = n / 2.0 - 0.3
+    r = octnorm(x, y)
+    if r > outer:
+        return "night", mix(C_EM_DEEP, C_NIGHT, 0.55)
+    table = outer * 37.0 / 122.0
+    if r < table:
+        return "table", mix(mix(C_LAV, C_PAPER, 0.25), C_ACCENT, 0.30 * smooth(r / table))
+    return "wedge", W[sector(x, y)]
+
+
+def facets_light(base, kind, diff, spec):
+    """A facet's colour: shade where it turns from the light, its own colour where it faces it, a flash where it
+    sends the light straight up."""
+    dark = deepen(base, 0.30 if kind == "night" else 0.40, 0.90)
+    c = mix(dark, base, smooth(diff))
+    flash = mix(C_EM, C_EM_TINT, 0.55) if kind == "night" else mix(base, C_LAV, 0.55)
+    return mix(c, flash, min(1.0, spec))
+
+
+def design_facets(n):
+    sh = Sheet(n, "Facets", "Every tab is a small jewel, cut with an octagonal table, eight star facets, eight kites "
+               "and sixteen girdle facets, with a seated figure in its table. The light sits above the middle of the "
+               "sheet, so in every tab the facets facing the middle are lit. Together the tabs make one large jewel "
+               "in the eight colours, on night.")
+    pieces = facets_cut()
+    sh.stamp("q", TAB_SQUARE)
+    for name, poly, _ in pieces:
+        sh.stamp(name, [("p", poly)])
+    sh.stamp("f", FIG_STAMP, "evenodd")
+    faces = dict((name, facing(p3)) for name, _, p3 in pieces)
+    mids = dict((name, (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))) for name, poly, _ in pieces)
+    height = max(2.2, 0.2 * n)                       # the light, in tabs above the middle of the sheet
+    fig = sitter(50.0, 50.0 + 1.0, FC_FIG)
+    for row in range(n):
+        for col in range(n):
+            x0, y0 = col - n / 2.0, row - n / 2.0
+            kind, base = facets_big(x0 + 0.5, y0 + 0.5, n)
+            items = [("q", None, hexa(deepen(base, 0.24 if kind == "night" else 0.30, 0.85)))]
+            table = None
+            for name, _, _ in pieces:
+                mx, my = mids[name]
+                x, y = x0 + mx / TAB, y0 + my / TAB
+                if kind != "night" and octnorm(x, y) <= n / 2.0 - 0.3:
+                    k, b = kind, base                # one jewel, one colour; only the large jewel's edge cuts a tab
+                else:
+                    k, b = facets_big(x, y, n)
+                light = unit((-x, -y, height))
+                half = unit((light[0], light[1], light[2] + 1.0))
+                nf = faces[name]
+                diff = max(0.0, sum(a * b_ for a, b_ in zip(nf, light)))
+                spec = max(0.0, sum(a * b_ for a, b_ in zip(nf, half))) ** 60
+                if k != "night":                     # the large jewel is brightest under the light, dimmer at its rim
+                    b = deepen(b, 0.70 + 0.30 * light[2], 1.0)
+                c = facets_light(b, k, diff, spec)
+                if name == "t":
+                    table = (k, b, c)
+                items.append((name, None, hexa(c)))
+            k, b, c = table
+            figc = deepen(b, 0.30, 0.9) if c[0] > 0.62 else mix(c, mix(b, C_PAPER, 0.6), 0.75)
+            items.append(("f", fig, hexa(figc)))
+            sh.group(col * TAB, row * TAB, items)
+    return sh
+
+
+# ---------------------------------------------------------------- Wave: a field of octagons turning like a wave
+# Every tab holds the octagon with its eight wedges, cut apart by dark lines, and a figure sitting upright in its
+# core. A wave spreads across the sheet in rings from a point beyond the top left corner, so its crests curve. On
+# a crest the octagons are large, in a trough small, so more night shows, and on the slopes between they tip one
+# way and then the other, while the figures stay upright. The wave carries the eight colours with it, one after
+# another from corner to corner: every octagon keeps its eight colours in order and leans them toward the colour
+# of the water it is in. From across a room the sheet shows curved bands of colour rolling corner to corner.
+WV_OUT, WV_IN, WV_LINE, WV_FIG = 45.0, 18.0, 2.6, 25.0
+
+
+def wave_at(col, row, n):
+    """For one tab: (how far along the wave it is, 0 to 1; its swell, 0 in a trough to 1 on a crest; its tip in
+    degrees)."""
+    src = -0.45 * n
+    d = math.hypot(col + 0.5 - src, row + 0.5 - src) / n
+    near, far = math.hypot(0.45, 0.45), math.hypot(1.45, 1.45)
+    u = (d - near) / (far - near)
+    phase = 2.0 * math.pi * max(1.5, n / 8.5) * u
+    return u, 0.5 + 0.5 * math.cos(phase), 22.5 * math.sin(phase)
+
+
+def design_wave(n):
+    sh = Sheet(n, "Wave", "Every tab holds ORG's octagon, its eight wedges in order, with a seated figure upright in "
+               "its core. A wave rolls across the sheet from corner to corner in curved crests: the octagons swell on "
+               "the crests, shrink in the troughs and tip on the slopes, and the eight colours ride along with it.")
+    out, inn = corners8(WV_OUT, 0.0, 0.0), corners8(WV_IN, 0.0, 0.0)
+    sh.stamp("q", TAB_SQUARE)
+    for k in range(8):
+        sh.stamp("w%d" % k, [("p", [inn[k - 1], out[k - 1], out[k], inn[k]])])
+    sh.stamp("c", [("p", inn)])
+    sh.stamp("l", [("p", out), ("p", inn)] + [("l", [inn[k], out[k]]) for k in range(8)], "stroke", WV_LINE)
+    sh.stamp("f", FIG_STAMP, "evenodd")
+    for row in range(n):
+        for col in range(n):
+            u, swell, deg = wave_at(col, row, n)
+            band = hue_at(8.0 * u - 0.5)
+            size = 0.50 + 0.50 * swell
+            ground = mix(C_NIGHT, deepen(band, 0.40, 0.85), 0.30 + 0.30 * swell)
+            m = mmul(move(50.0, 50.0), mmul(turn(deg), scale(size)))
+            items = [("q", None, hexa(ground))]
+            for k in range(8):
+                items.append(("w%d" % k, m, hexa(deepen(lean(k, band, 0.58, 0.70, 0.55), 0.86 + 0.14 * swell, 1.0))))
+            items.append(("c", m, hexa(deepen(band, 0.28, 0.8))))
+            items.append(("l", m, hexa(mix(ground, C_NIGHT, 0.60))))
+            items.append(("f", sitter(50.0, 50.0 + 0.5, WV_FIG * size), hexa(mix(band, C_PAPER, 0.70))))
+            sh.group(col * TAB, row * TAB, items)
+    return sh
+
+
+# ---------------------------------------------------------------- Circle: the figures round the light, at night
+# One picture across the whole sheet, seen through a window in every tab. At night, the large octagon glows in the
+# middle with its eight wedges; a ray of each wedge's colour runs from it out to the edge of the sheet, across the
+# perforations; round it sit sixteen figures (eight on a small sheet), heads out, as on ORG's own mark, each in a
+# tab of its own, in a halo of the nearest ray's colour. Every tab is a regular octagon, a window onto that picture:
+# its four corners are a deep shade of what lies under them, so in the hand each tab is an octagon, and the whole
+# sheet is octagons and small squares, like leaded glass.
+CI_FIG = 72.0
+CI_RAYS = ((5.0, 0.24), (2.8, 0.46), (1.2, 0.75))     # each ray, wide and dim to narrow and bright: (half angle, strength)
+CI_GLOWS = ((2.6, 0.10), (2.1, 0.20), (1.7, 0.32), (1.4, 0.46), (1.18, 0.62))   # (size, strength) round the octagon
+
+
+def design_circle(n):
+    sh = Sheet(n, "Circle", "At night, the large octagon glows in the middle of the sheet with its eight wedges, a ray "
+               "of each wedge's colour runs out to the edge across the perforations, and seated figures sit in a circle "
+               "round it, heads out, each in a tab of its own. Every tab is an octagonal window onto that one picture.")
+    side, c = n * TAB, n * TAB / 2.0
+    big = 0.21 * n * TAB                              # the large octagon's apothem
+    reach = [big * 0.95, big * 1.6, big * 2.6, side * 2.0]
+    halo_w, line_w = max(8.0, 0.11 * big), max(4.0, 0.045 * big)
+    sky = mix(C_NIGHT, C_DEEP, 0.28)
+    glow_c = mix(C_DEEP, C_ACCENT, 0.55)
+    halo_c, line_c, core_c = mix(C_LAV, C_ACCENT, 0.45), mix(C_LAV, C_PAPER, 0.40), mix(C_DEEP, C_NIGHT, 0.3)
+
+    # where the figures sit: sixteen in pairs either side of each ray, or eight between the rays on a small sheet
+    ring = 0.34 * n
+    angles = [45.0 * k + a for k in range(8) for a in (-11.25, 11.25)] if n >= SMALL else [45.0 * k + 22.5 for k in range(8)]
+    seats = {}
+    for a in angles:
+        x, y = ring * math.sin(math.radians(a)), -ring * math.cos(math.radians(a))
+        if n % 2:
+            col, row = int(round(x + n / 2.0 - 0.5)), int(round(y + n / 2.0 - 0.5))
+        else:
+            col, row = int(math.floor(x + n / 2.0)), int(math.floor(y + n / 2.0))
+        seats[(col, row)] = a
+
+    def seat_hue(a):
+        return W[int(round(a / 45.0)) % 8] if n >= SMALL else mix(W[int(a // 45) % 8], W[int(a // 45 + 1) % 8], 0.5)
+
+    aura = max(0.9, 0.05 * n) * TAB                   # each figure's glow, spreading into the tabs round it
+
+    def ray_colour(k, w, s):
+        half, keep = CI_RAYS[w]
+        return mix(sky, mix(W[k], C_PAPER, 0.12 * w), keep * (1.0, 0.72, 0.45)[s] + 0.04 * w)
+
+    def under(px, py):
+        """What the large picture shows at (px, py), drawn the same way it is painted, for the windows' corners."""
+        dx, dy = px - c, py - c
+        r = octnorm(dx, dy)
+        if r <= big * 0.32:
+            return core_c
+        if r <= big:
+            return W[sector(dx, dy)]
+        if r <= big + halo_w / 2.0:
+            return halo_c
+        ang = math.degrees(math.atan2(dx, -dy)) % 360.0
+        k = int(round(ang / 45.0)) % 8
+        off, dist = abs((ang - 45.0 * k + 180.0) % 360.0 - 180.0), math.hypot(dx, dy)
+        for w in (2, 1, 0):
+            if off <= CI_RAYS[w][0]:
+                for s_ in range(3):
+                    if dist <= reach[s_ + 1]:
+                        return ray_colour(k, w, s_)
+        for (col, row), a in seats.items():
+            ra = octnorm(px - (col + 0.5) * TAB, py - (row + 0.5) * TAB)
+            if ra <= aura:
+                return mix(sky, seat_hue(a), 0.26 if ra <= aura * 0.72 else 0.14)
+        for size, glow in reversed(CI_GLOWS):
+            if r <= big * size:
+                return mix(sky, glow_c, glow)
+        return sky
+
+    free = []                                         # what is drawn across the whole sheet, in order
+    sh.stamp("sky", [("p", [(0, 0), (side, 0), (side, side), (0, side)])])
+    free.append(("sky", None, hexa(sky)))
+    for i, (size, glow) in enumerate(CI_GLOWS):
+        sid = sh.stamp("glow%d" % i, [("p", clip_square(corners8(big * size, c, c), side))])
+        free.append((sid, None, hexa(mix(sky, glow_c, glow))))
+    for (col, row), a in sorted(seats.items()):
+        for i, (size, glow) in enumerate(((1.0, 0.14), (0.72, 0.26))):
+            sid = sh.stamp("aura%d_%d_%d" % (col, row, i), [("p", clip_square(corners8(aura * size, (col + 0.5) * TAB, (row + 0.5) * TAB), side))])
+            free.append((sid, None, hexa(mix(sky, seat_hue(a), glow))))
+    for k in range(8):
+        for w, (half, _) in enumerate(CI_RAYS):
+            for s_ in range(3):
+                r0, r1 = reach[s_], reach[s_ + 1]
+                poly = clip_square([at(45 * k - half, r0, c, c), at(45 * k - half, r1, c, c),
+                                    at(45 * k + half, r1, c, c), at(45 * k + half, r0, c, c)], side)
+                if len(poly) >= 3:
+                    sid = sh.stamp("ray%d_%d_%d" % (k, w, s_), [("p", poly)])
+                    free.append((sid, None, hexa(ray_colour(k, w, s_))))
+    out, inn = corners8(big, c, c), corners8(big * 0.32, c, c)
+    sh.stamp("halo", [("p", out)], "stroke", halo_w)
+    free.append(("halo", None, hexa(halo_c)))
+    for k in range(8):
+        sid = sh.stamp("bw%d" % k, [("p", [inn[k - 1], out[k - 1], out[k], inn[k]])])
+        free.append((sid, None, hexa(W[k])))
+    sh.stamp("bc", [("p", inn)])
+    free.append(("bc", None, hexa(core_c)))
+    sh.stamp("bl", [("p", out), ("p", inn)] + [("l", [inn[k], out[k]]) for k in range(8)], "stroke", line_w)
+    free.append(("bl", None, hexa(line_c)))
+    sh.group(0.0, 0.0, free)
+
+    leg = TAB * (1.0 - math.tan(math.pi / 8)) / 2.0    # a regular octagon's corner, cut from the tab
+    corners = [[(0, 0), (leg, 0), (0, leg)], [(TAB, 0), (TAB, leg), (TAB - leg, 0)],
+               [(TAB, TAB), (TAB - leg, TAB), (TAB, TAB - leg)], [(0, TAB), (0, TAB - leg), (leg, TAB)]]
+    for i, tri in enumerate(corners):
+        sh.stamp("k%d" % i, [("p", tri)])
+    sh.stamp("star", [("p", [at(22.5 * k, (10.0 if k % 4 == 0 else (5.0 if k % 2 == 0 else 2.2)), 0.0, 0.0)
+                             for k in range(16)])])        # four long points and four short ones
+    for i, ap_ in enumerate((50.0, 40.0, 31.0)):
+        sh.stamp("seat%d" % i, [("p", corners8(ap_))])
+    sh.stamp("f", FIG_STAMP, "evenodd")
+    sh.stamp("fl", FIG_STAMP, "stroke", 6.0)
+    for row in range(n):
+        for col in range(n):
+            x, y = col + 0.5 - n / 2.0, row + 0.5 - n / 2.0
+            items = []
+            if (col, row) in seats:
+                a = seats[(col, row)]
+                hue = seat_hue(a)
+                for i, glow in enumerate((0.40, 0.58, 0.76)):
+                    items.append(("seat%d" % i, None, hexa(mix(sky, hue, glow))))
+                m = sitter(50.0, 50.0, CI_FIG, a)
+                items += [("fl", m, hexa(mix(hue, C_PAPER, 0.50))), ("f", m, hexa(mix(C_NIGHT, hue, 0.15)))]
+            elif octnorm(x, y) * TAB > big + 0.7 * TAB:
+                h = tabhash(col, row, n)
+                size = 0.45 + 0.75 * tabhash(col, row, n, 1) ** 2
+                jx, jy = (tabhash(col, row, n, 2) - 0.5) * 26.0, (tabhash(col, row, n, 3) - 0.5) * 26.0
+                tone = (mix(C_LAV, C_PAPER, 0.30), mix(C_EM_TINT, C_EM, 0.25), mix(W[sector(x, y)], C_PAPER, 0.45))[int(h * 3)]
+                items.append(("star", mmul(move(50.0 + jx, 50.0 + jy), mmul(turn(11.25 * int(h * 8)), scale(size))), hexa(tone)))
+            for i, tri in enumerate(corners):
+                mx, my = sum(p[0] for p in tri) / 3.0, sum(p[1] for p in tri) / 3.0
+                items.append(("k%d" % i, None, hexa(mix(under(col * TAB + mx, row * TAB + my), C_NIGHT, 0.62))))
+            sh.group(col * TAB, row * TAB, items)
+    # the large octagon's frame and the light in its core, painted over the windows: the frame is part of the leading,
+    # so no window corner notches it, and no corner hides the light
+    sh.stamp("rim", [("p", out)], "stroke", line_w)
+    light = [("halo", None, hexa(halo_c)), ("rim", None, hexa(line_c))]
+    for i, (k, glow) in enumerate(((0.20, 0.35), (0.13, 0.65), (0.075, 1.0))):
+        sid = sh.stamp("bo%d" % i, [("c", circle_cubics(c, c, big * k))])
+        light.append((sid, None, hexa(mix(C_ACCENT, mix(C_LAV, C_PAPER, 0.35), glow))))
+    sh.group(0.0, 0.0, light)
+    return sh
+
+
+def circle_cubics(cx, cy, r):
+    k = r * 0.5522847498
+    return [((cx, cy - r), (cx + k, cy - r), (cx + r, cy - k), (cx + r, cy)),
+            ((cx + r, cy), (cx + r, cy + k), (cx + k, cy + r), (cx, cy + r)),
+            ((cx, cy + r), (cx - k, cy + r), (cx - r, cy + k), (cx - r, cy)),
+            ((cx - r, cy), (cx - r, cy - k), (cx - k, cy - r), (cx, cy - r))]
+
+
+DESIGNS = {"facets": design_facets, "wave": design_wave, "circle": design_circle}
+
+# The sheets kept in this folder: (design, tabs a side, with the perforation guides). --all writes them all again.
+KEPT = [("mosaic", 25, False), ("mosaic", 30, True), ("mosaic", 10, True),
+        ("facets", 30, True), ("facets", 10, True),
+        ("wave", 30, True), ("wave", 10, True),
+        ("circle", 30, True), ("circle", 10, True)]
+
+
 def points(text):
     """A length as PDF points: 7.5in, 190mm, 19cm, 540pt; a bare number is inches."""
     t = text.strip().lower()
-    for unit, k in (("in", 72.0), ("mm", 72.0 / 25.4), ("cm", 72.0 / 2.54), ("pt", 1.0)):
-        if t.endswith(unit):
-            return float(t[:-len(unit)]) * k
+    for unit_, k in (("in", 72.0), ("mm", 72.0 / 25.4), ("cm", 72.0 / 2.54), ("pt", 1.0)):
+        if t.endswith(unit_):
+            return float(t[:-len(unit_)]) * k
     return float(t) * 72.0
 
 
+def make(design, n, size_pt, guides, base):
+    """Write one sheet as base.svg and base.pdf."""
+    if design == "mosaic":
+        tabs = [(col, row, tab_colours(col, row, n)) for row in range(n) for col in range(n)]
+        write_svg(base + ".svg", n, size_pt, guides, tabs)
+        write_pdf(base + ".pdf", n, size_pt, guides, tabs)
+    else:
+        sh = DESIGNS[design](n)
+        write_sheet_svg(base + ".svg", sh, size_pt, guides)
+        write_sheet_pdf(base + ".pdf", sh, size_pt, guides)
+    print("%s, %d tabs on a %s inch square, %.3f inch a tab" % (design, n * n, num(size_pt / 72), size_pt / 72 / n))
+    print(base + ".svg")
+    print(base + ".pdf")
+
+
+def default_size(n):
+    """The sheet's side in points when none is asked for. 25 tabs keep the first sheet's 0.3 inch, which makes the usual
+    7.5 inch sheet; every other grid takes quarter-inch tabs, so 30 tabs make the same 7.5 inches and 10 make 2.5."""
+    return 540.0 if n == 25 else 18.0 * n
+
+
+def name_of(design, n):
+    return "blotter-%s%dx%d" % ("" if design == "mosaic" else design + "-", n, n)
+
+
 def main():
-    ap = argparse.ArgumentParser(description="A square blotter sheet for ORG, drawn as a mosaic: an SVG and a print PDF.")
-    ap.add_argument("--grid", type=int, default=25, metavar="N", help="tabs along one side, 9 to 60 (default 25; 30 gives the common 900)")
-    ap.add_argument("--size", default="7.5in", help="the sheet's side: 7.5in, 190mm, 19cm, 540pt (default 7.5in)")
-    ap.add_argument("--guides", action="store_true", help="add thin perforation lines, as a layer of their own")
-    ap.add_argument("--out", default=None, help="where to write, without the ending (default: blotter-NxN beside this script)")
+    ap = argparse.ArgumentParser(description="Square blotter sheets for ORG, in four designs: an SVG and a print PDF.")
+    ap.add_argument("--design", default="mosaic", choices=["mosaic"] + sorted(DESIGNS),
+                    help="mosaic (the first sheet, the default), facets, wave or circle")
+    ap.add_argument("--grid", type=int, default=25, metavar="N", help="tabs along one side, 9 to 60 (default 25)")
+    ap.add_argument("--size", default=None, help="the sheet's side: 7.5in, 190mm, 19cm, 540pt (default: see --tab)")
+    ap.add_argument("--tab", default=None, help="one tab's side instead: 0.25in, 6.35mm (default 0.3in for 25 tabs, 0.25in otherwise)")
+    ap.add_argument("--guides", action="store_true", help="add the perforation lines, as a layer of their own")
+    ap.add_argument("--out", default=None, help="where to write, without the ending (default: blotter-[design-]NxN beside this script)")
+    ap.add_argument("--all", action="store_true", help="write every sheet kept in this folder again, as it is kept")
     a = ap.parse_args()
+    here = os.path.dirname(os.path.abspath(__file__))
+    if a.all:
+        for design, n, guides in KEPT:
+            make(design, n, default_size(n), guides, os.path.join(here, name_of(design, n)))
+        return 0
     if not 9 <= a.grid <= 60:
         ap.error("--grid takes 9 to 60")
+    n = a.grid
     try:
-        size_pt = points(a.size)
+        if a.size is not None and a.tab is not None:
+            ap.error("give --size or --tab, not both")
+        size_pt = points(a.size) if a.size else (points(a.tab) * n if a.tab else default_size(n))
     except ValueError:
-        ap.error("--size takes a length such as 7.5in, 190mm, 19cm or 540pt")
+        ap.error("--size and --tab take a length such as 7.5in, 190mm, 19cm or 540pt")
     if not 72 <= size_pt <= 14400:
         ap.error("--size takes a side from 1 inch to 200 inches")
-    here = os.path.dirname(os.path.abspath(__file__))
-    base = a.out or os.path.join(here, "blotter-%dx%d%s" % (a.grid, a.grid, "-guides" if a.guides else ""))
+    base = a.out or os.path.join(here, name_of(a.design, n))
     for ending in (".svg", ".pdf"):
         if base.lower().endswith(ending):
             base = base[:-len(ending)]
-    n = a.grid
-    tabs = [(col, row, tab_colours(col, row, n)) for row in range(n) for col in range(n)]
-    write_svg(base + ".svg", n, size_pt, a.guides, tabs)
-    write_pdf(base + ".pdf", n, size_pt, a.guides, tabs)
-    print("%d tabs on a %s inch square, %.3f inch a tab" % (n * n, num(size_pt / 72), size_pt / 72 / n))
-    print(base + ".svg")
-    print(base + ".pdf")
+    make(a.design, n, size_pt, a.guides, base)
+    return 0
 
 
 if __name__ == "__main__":
