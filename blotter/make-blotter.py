@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""make-blotter.py: a square blotter sheet for ORG, drawn as a mosaic.
+"""make-blotter.py: square blotter sheets for ORG, in four designs.
 
-    python3 -I make-blotter.py                     25 x 25 tabs on a 7.5 inch square
-    python3 -I make-blotter.py --grid 30           30 x 30 tabs (the common 900)
-    python3 -I make-blotter.py --size 190mm        another sheet size (in, mm, cm or pt)
-    python3 -I make-blotter.py --guides            adds the perforation lines, as a layer of their own
-    python3 -I make-blotter.py --out /tmp/sheet    writes /tmp/sheet.svg and /tmp/sheet.pdf
+    python3 -I make-blotter.py                              the Mosaic, 25 x 25 tabs of 0.3 inch: the first sheet, 7.5 inches
+    python3 -I make-blotter.py --grid 30 --guides           the Mosaic, 30 x 30 quarter-inch tabs (7.5 inches), with the guides
+    python3 -I make-blotter.py --design facets --grid 10    another design (mosaic, facets, wave or circle), 2.5 inches
+    python3 -I make-blotter.py --grid 30 --tab 0.3in        another tab size (in, mm, cm or pt); or --size for the whole sheet
+    python3 -I make-blotter.py --guides                     adds the perforation lines, as a layer of their own
+    python3 -I make-blotter.py --out /tmp/sheet             writes /tmp/sheet.svg and /tmp/sheet.pdf
+    python3 -I make-blotter.py --all                        every sheet kept beside this script, as it is kept
 
 Standard library only. It writes two files that hold the same drawing: an SVG, and a PDF at the exact size for print.
 
-Every tab is a complete small mark: ORG's octagon (eight wedges, a frame, spokes, a core with a light in it), and in
+The Mosaic, the first design: every tab is a complete small mark: ORG's octagon (eight wedges, a frame, spokes, a core with a light in it), and in
 each of the tab's four corners one seated figure with its head toward the corner. The fills shift from tab to tab,
 so that from arm's length the whole sheet is one large octagon. The sheet is drawn the way a tab is: night round
 the outside, a frame one tab wide, eight wedges between spokes, an inner frame, a core with a light in it.
@@ -19,6 +21,8 @@ Where things come from:
   the figure    one of the sixteen seated figures of logo-original.jpeg, redrawn by hand as one clean path
   the colours   the banner's eight wedge colours, the night and paper tones of ORG's two banners, and ORG's
                 emerald row in my-template's TONES.md. Every fill is a mix of those; nothing is white.
+
+The other three designs, Facets, Wave and Circle, are described where they are drawn, below.
 
 A redraw made for Tripp's project. ORG decides what it is used for.
 """
@@ -761,16 +765,17 @@ def write_sheet_pdf(path, sh, size_pt, guides):
 # facets that face the middle are lit and the far ones are in shade, and which facet flashes changes from tab to tab.
 # Each jewel takes its colour from the large jewel under the middle of its tab: eight wedges in the eight colours, a
 # pale table in the middle, and night in the four corners; where the large jewel's edge crosses a tab, the pieces
-# outside it are night. In each tab's table sits one figure.
+# outside it are night. The large jewel is brightest under the light and dimmer toward its rim. In each tab's
+# table sits one figure.
 FC_GIRDLE, FC_TABLE, FC_STAR = 47.0, 20.0, 33.0      # one tab's jewel: the girdle, the table, the tips of the stars
 FC_RISE_TABLE, FC_RISE_STAR = 15.0, 8.0              # how high the table and the star tips stand above the girdle
 FC_FIG = 27.0                                        # the figure in the table
 
 
-def facets_cut(table=FC_TABLE, star=FC_STAR):
+def facets_cut():
     """One tab's jewel: (name, outline, corners in 3-D), the table first."""
-    g, t = corners8(FC_GIRDLE), corners8(table)
-    s = [at(45 * k, star) for k in range(8)]
+    g, t = corners8(FC_GIRDLE), corners8(FC_TABLE)
+    s = [at(45 * k, FC_STAR) for k in range(8)]
     up = lambda p, z: (p[0], p[1], z)
     T, S = FC_RISE_TABLE, FC_RISE_STAR
     out = [("t", t, [up(p, T) for p in t])]
@@ -805,58 +810,13 @@ def unit(v):
     return tuple(x / k for x in v)
 
 
-def inside(poly, x, y):
-    """Whether (x, y) is inside a polygon (even and odd crossings)."""
-    hit = False
-    for i, (ax, ay) in enumerate(poly):
-        bx, by = poly[i - 1]
-        if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay):
-            hit = not hit
-    return hit
-
-
-# The large jewel is cut with the same pieces as a tab's, in its own proportions: a smaller table (the banner's
-# 37 of 122) and longer stars, so that from across a room its eight stars show as one eight-pointed star round
-# the table. How light each kind of facet is: the stars brightest, the kites darker, the girdle facets darker again.
-FC_BIG_TABLE, FC_BIG_STAR = FC_GIRDLE * 37.0 / 122.0, FC_GIRDLE * 0.74
-FC_BIG_LIGHT = {"t": 1.0, "s": 1.04, "k": 0.74, "g0": 0.60, "g1": 0.54}
-
-
-def facets_big_cut(n):
-    """The large jewel, cut with a tab's pieces, scaled up to the sheet, in tabs from its middle. Each: (name,
-    outline, colour in OKLab)."""
-    k = (n / 2.0 - 0.3) / FC_GIRDLE
-    out = []
-    for name, poly, _ in facets_cut(FC_BIG_TABLE, FC_BIG_STAR):
-        pts = [((x - 50.0) * k, (y - 50.0) * k) for x, y in poly]
-        i = int(name[1:]) if len(name) > 1 else 0
-        if name == "t":
-            colour, light = mix(C_LAV, C_PAPER, 0.25), FC_BIG_LIGHT["t"]
-        elif name[0] == "s":
-            colour, light = W[i], FC_BIG_LIGHT["s"]
-        elif name[0] == "k":
-            colour, light = mix(W[i], W[(i + 1) % 8], 0.5), FC_BIG_LIGHT["k"]
-        else:
-            w = i // 2
-            colour = mix(W[w], W[(w + (1 if i % 2 else -1)) % 8], 0.22)
-            light = FC_BIG_LIGHT["g1" if i % 2 else "g0"]
-        out.append((name, pts, deepen(colour, light, 1.0) if name != "t" else colour))
-    return out
-
-
-def facets_big(x, y, n, cut=None):
-    """The large jewel at (x, y), in tabs from the middle of the sheet: (kind, colour in OKLab). On a sheet of 16 tabs
-    a side or more it is cut like a tab's jewel (cut: facets_big_cut); on a small one it is a pale table in the middle
-    and eight wedges in the eight colours, which still read at 10 tabs."""
+def facets_big(x, y, n):
+    """The large jewel at (x, y), in tabs from the middle of the sheet: (kind, colour in OKLab). A pale table in the
+    middle, in the banner's proportion, and eight wedges in the eight colours; night outside."""
     outer = n / 2.0 - 0.3
     r = octnorm(x, y)
     if r > outer:
         return "night", mix(C_EM_DEEP, C_NIGHT, 0.55)
-    if cut:
-        for name, pts, colour in cut:
-            if inside(pts, x, y):
-                return ("table" if name == "t" else "wedge"), colour
-        return "wedge", cut[-1][2]
     table = outer * 37.0 / 122.0
     if r < table:
         return "table", mix(mix(C_LAV, C_PAPER, 0.25), C_ACCENT, 0.30 * smooth(r / table))
@@ -886,11 +846,10 @@ def design_facets(n):
     mids = dict((name, (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))) for name, poly, _ in pieces)
     height = max(2.2, 0.2 * n)                       # the light, in tabs above the middle of the sheet
     fig = sitter(50.0, 50.0 + 1.0, FC_FIG)
-    cut = facets_big_cut(n) if n >= SMALL else None
     for row in range(n):
         for col in range(n):
             x0, y0 = col - n / 2.0, row - n / 2.0
-            kind, base = facets_big(x0 + 0.5, y0 + 0.5, n, cut)
+            kind, base = facets_big(x0 + 0.5, y0 + 0.5, n)
             items = [("q", None, hexa(deepen(base, 0.24 if kind == "night" else 0.30, 0.85)))]
             table = None
             for name, _, _ in pieces:
@@ -899,14 +858,14 @@ def design_facets(n):
                 if kind != "night" and octnorm(x, y) <= n / 2.0 - 0.3:
                     k, b = kind, base                # one jewel, one colour; only the large jewel's edge cuts a tab
                 else:
-                    k, b = facets_big(x, y, n, cut)
+                    k, b = facets_big(x, y, n)
                 light = unit((-x, -y, height))
                 half = unit((light[0], light[1], light[2] + 1.0))
                 nf = faces[name]
                 diff = max(0.0, sum(a * b_ for a, b_ in zip(nf, light)))
                 spec = max(0.0, sum(a * b_ for a, b_ in zip(nf, half))) ** 60
                 if k != "night":                     # the large jewel is brightest under the light, dimmer at its rim
-                    b = deepen(b, 0.82 + 0.18 * light[2], 1.0)
+                    b = deepen(b, 0.70 + 0.30 * light[2], 1.0)
                 c = facets_light(b, k, diff, spec)
                 if name == "t":
                     table = (k, b, c)
@@ -921,8 +880,8 @@ def design_facets(n):
 # ---------------------------------------------------------------- Wave: a field of octagons turning like a wave
 # Every tab holds the octagon with its eight wedges, cut apart by dark lines, and a figure sitting upright in its
 # core. A wave spreads across the sheet in rings from a point beyond the top left corner, so its crests curve. On
-# a crest the octagons are large and bright, in a trough small and dim, and on the slopes between they tip one way
-# and then the other, while the figures stay upright. The wave carries the eight colours with it, one after
+# a crest the octagons are large, in a trough small, so more night shows, and on the slopes between they tip one
+# way and then the other, while the figures stay upright. The wave carries the eight colours with it, one after
 # another from corner to corner: every octagon keeps its eight colours in order and leans them toward the colour
 # of the water it is in. From across a room the sheet shows curved bands of colour rolling corner to corner.
 WV_OUT, WV_IN, WV_LINE, WV_FIG = 45.0, 18.0, 2.6, 25.0
@@ -1102,7 +1061,10 @@ def design_circle(n):
                 mx, my = sum(p[0] for p in tri) / 3.0, sum(p[1] for p in tri) / 3.0
                 items.append(("k%d" % i, None, hexa(mix(under(col * TAB + mx, row * TAB + my), C_NIGHT, 0.62))))
             sh.group(col * TAB, row * TAB, items)
-    light = []                                        # the light in the core, over the windows, so no corner hides it
+    # the large octagon's frame and the light in its core, painted over the windows: the frame is part of the leading,
+    # so no window corner notches it, and no corner hides the light
+    sh.stamp("rim", [("p", out)], "stroke", line_w)
+    light = [("halo", None, hexa(halo_c)), ("rim", None, hexa(line_c))]
     for i, (k, glow) in enumerate(((0.20, 0.35), (0.13, 0.65), (0.075, 1.0))):
         sid = sh.stamp("bo%d" % i, [("c", circle_cubics(c, c, big * k))])
         light.append((sid, None, hexa(mix(C_ACCENT, mix(C_LAV, C_PAPER, 0.35), glow))))
@@ -1151,6 +1113,12 @@ def make(design, n, size_pt, guides, base):
     print(base + ".pdf")
 
 
+def default_size(n):
+    """The sheet's side in points when none is asked for. 25 tabs keep the first sheet's 0.3 inch, which makes the usual
+    7.5 inch sheet; every other grid takes quarter-inch tabs, so 30 tabs make the same 7.5 inches and 10 make 2.5."""
+    return 540.0 if n == 25 else 18.0 * n
+
+
 def name_of(design, n):
     return "blotter-%s%dx%d" % ("" if design == "mosaic" else design + "-", n, n)
 
@@ -1160,7 +1128,8 @@ def main():
     ap.add_argument("--design", default="mosaic", choices=["mosaic"] + sorted(DESIGNS),
                     help="mosaic (the first sheet, the default), facets, wave or circle")
     ap.add_argument("--grid", type=int, default=25, metavar="N", help="tabs along one side, 9 to 60 (default 25)")
-    ap.add_argument("--size", default=None, help="the sheet's side: 7.5in, 190mm, 19cm, 540pt (default 0.3 inch a tab)")
+    ap.add_argument("--size", default=None, help="the sheet's side: 7.5in, 190mm, 19cm, 540pt (default: see --tab)")
+    ap.add_argument("--tab", default=None, help="one tab's side instead: 0.25in, 6.35mm (default 0.3in for 25 tabs, 0.25in otherwise)")
     ap.add_argument("--guides", action="store_true", help="add the perforation lines, as a layer of their own")
     ap.add_argument("--out", default=None, help="where to write, without the ending (default: blotter-[design-]NxN beside this script)")
     ap.add_argument("--all", action="store_true", help="write every sheet kept in this folder again, as it is kept")
@@ -1168,15 +1137,17 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     if a.all:
         for design, n, guides in KEPT:
-            make(design, n, 540.0 * n / 25.0, guides, os.path.join(here, name_of(design, n)))
+            make(design, n, default_size(n), guides, os.path.join(here, name_of(design, n)))
         return 0
     if not 9 <= a.grid <= 60:
         ap.error("--grid takes 9 to 60")
     n = a.grid
     try:
-        size_pt = 540.0 * n / 25.0 if a.size is None else points(a.size)
+        if a.size is not None and a.tab is not None:
+            ap.error("give --size or --tab, not both")
+        size_pt = points(a.size) if a.size else (points(a.tab) * n if a.tab else default_size(n))
     except ValueError:
-        ap.error("--size takes a length such as 7.5in, 190mm, 19cm or 540pt")
+        ap.error("--size and --tab take a length such as 7.5in, 190mm, 19cm or 540pt")
     if not 72 <= size_pt <= 14400:
         ap.error("--size takes a side from 1 inch to 200 inches")
     base = a.out or os.path.join(here, name_of(a.design, n))
