@@ -33,7 +33,7 @@ from orgspirituality.org, not a redesign.
 | `apple-touch-icon-180.png` | iOS home-screen icon |
 | `icon-192.png` | PWA / Android icon |
 | `clear/org-octagon-clear-1024.png`, `-256.png`, `-64.png` | The octagon with a clear ground, for printed pages, slides and small icons (below) |
-| [`blotter/`](blotter/) | A blotter sheet drawn as a mosaic. A redraw made for Tripp's project, not an official file: ORG decides what it is used for |
+| [`blotter/`](blotter/) | Blotter sheets in four designs (Mosaic, Facets, Wave, Circle), at 30 by 30 and 10 by 10 tabs, and the first Mosaic at 25 by 25. Drawings made for Tripp's project, ideas for ORG's officers, not official files: nothing is offered, sold or promised, and ORG decides what they are used for |
 
 Read [`BRAND-GUIDELINES.md`](BRAND-GUIDELINES.md) before using the mark.
 
