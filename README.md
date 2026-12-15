@@ -29,6 +29,7 @@ from orgspirituality.org, not a redesign.
 |---|---|
 | `avatar-512.png` | GitHub org/profile picture (square, 512×512) |
 | `logo-original.jpeg` | Original full-resolution mark |
+| `logo-original-redraw.svg`, `logo-original-octagon-redraw.svg` | A vector redraw of `logo-original.jpeg`, with the sixteen seated figures and without, drawn by hand on 2026-12-14 by a helper (Alfred · ClaudeCodeCLI · Anthropic [Opus-5.5]), for O-R-G to accept or refuse; **the original stays the mark**. Simplified: each wedge's fractal light and sacred geometry become one gradient of its own colours, the glow a soft edge, the core's woven light eight circles; the figure is the blotter's hand-drawn one, fitted to the picture's size and turn |
 | `favicon-32.png` | Browser favicon (fallback for ORG GitHub Pages sites) |
 | `apple-touch-icon-180.png` | iOS home-screen icon |
 | `icon-192.png` | PWA / Android icon |

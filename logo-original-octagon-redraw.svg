@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="122.2 87.5 665.0 665.0" role="img" aria-labelledby="t d">
+<title id="t">O-R-G: the octagon alone, redrawn in vector</title>
+<desc id="d">A regular octagon in a white frame, divided by white spokes into eight wedges coloured round the spectrum (indigo at the top, then violet, magenta, rose, amber, gold, green and cyan), with a light at its centre. The octagon of logo-original.jpeg without its seated figures, as the clear mark of Dec 8 shows it. A redraw for O-R-G to accept; the original stays the mark. Simplified: each wedge's fractal light and sacred geometry become one gradient of its own colours, the glow becomes a soft edge, and the core's woven light becomes eight circles. Drawn Dec 14, 2026 by Alfred (ClaudeCodeCLI, Anthropic, Opus-5.5).</desc>
+<defs>
+<radialGradient id="w0" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#7d5ce1"/><stop offset=".62" stop-color="#6045c1"/><stop offset=".97" stop-color="#7d5ce1"/></radialGradient>
+<radialGradient id="w1" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#984fe1"/><stop offset=".62" stop-color="#7a3dc4"/><stop offset=".97" stop-color="#984fe1"/></radialGradient>
+<radialGradient id="w2" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#c34cc0"/><stop offset=".62" stop-color="#9f3ba0"/><stop offset=".97" stop-color="#c34cc0"/></radialGradient>
+<radialGradient id="w3" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#c84bae"/><stop offset=".62" stop-color="#a73b8e"/><stop offset=".97" stop-color="#c84bae"/></radialGradient>
+<radialGradient id="w4" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#c8874a"/><stop offset=".62" stop-color="#a7693b"/><stop offset=".97" stop-color="#c8874a"/></radialGradient>
+<radialGradient id="w5" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#c0b450"/><stop offset=".62" stop-color="#9c923f"/><stop offset=".97" stop-color="#c0b450"/></radialGradient>
+<radialGradient id="w6" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#7dd057"/><stop offset=".62" stop-color="#64ae48"/><stop offset=".97" stop-color="#7dd057"/></radialGradient>
+<radialGradient id="w7" cx="454.7" cy="420.0" r="322.0" gradientUnits="userSpaceOnUse"><stop offset=".22" stop-color="#66cfd8"/><stop offset=".62" stop-color="#51a6b4"/><stop offset=".97" stop-color="#66cfd8"/></radialGradient>
+<radialGradient id="core" cx="454.7" cy="420.0" r="78.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fdfefe"/><stop offset="0.15" stop-color="#e0f8fb"/><stop offset="0.35" stop-color="#75aae9"/><stop offset="0.6" stop-color="#8a99c5"/><stop offset="0.85" stop-color="#6c70a8"/><stop offset="1" stop-color="#bfb2d3"/></radialGradient>
+</defs>
+<g>
+<path fill="url(#w0)" d="M454.7 420.0L323.6 103.5L585.8 103.5Z"/>
+<path fill="url(#w1)" d="M454.7 420.0L585.8 103.5L771.2 288.9Z"/>
+<path fill="url(#w2)" d="M454.7 420.0L771.2 288.9L771.2 551.1Z"/>
+<path fill="url(#w3)" d="M454.7 420.0L771.2 551.1L585.8 736.5Z"/>
+<path fill="url(#w4)" d="M454.7 420.0L585.8 736.5L323.6 736.5Z"/>
+<path fill="url(#w5)" d="M454.7 420.0L323.6 736.5L138.2 551.1Z"/>
+<path fill="url(#w6)" d="M454.7 420.0L138.2 551.1L138.2 288.9Z"/>
+<path fill="url(#w7)" d="M454.7 420.0L138.2 288.9L323.6 103.5Z"/>
+</g>
+<g stroke="#ffffff" stroke-width="13" stroke-linecap="round"><line x1="426.4" y1="351.6" x2="327.2" y2="112.3"/><line x1="483.0" y1="351.6" x2="582.2" y2="112.3"/><line x1="523.1" y1="391.7" x2="762.4" y2="292.5"/><line x1="523.1" y1="448.3" x2="762.4" y2="547.5"/><line x1="483.0" y1="488.4" x2="582.2" y2="727.7"/><line x1="426.4" y1="488.4" x2="327.2" y2="727.7"/><line x1="386.3" y1="448.3" x2="147.0" y2="547.5"/><line x1="386.3" y1="391.7" x2="147.0" y2="292.5"/></g>
+<path fill="none" stroke="#c9b8ff" stroke-opacity=".55" stroke-width="10" stroke-linejoin="round" d="M322.5 100.7L586.9 100.7L774.0 287.8L774.0 552.2L586.9 739.3L322.5 739.3L135.4 552.2L135.4 287.8Z"/>
+<path fill="#ffffff" fill-rule="evenodd" d="M323.6 103.5L585.8 103.5L771.2 288.9L771.2 551.1L585.8 736.5L323.6 736.5L138.2 551.1L138.2 288.9ZM331.5 122.5L577.9 122.5L752.2 296.8L752.2 543.2L577.9 717.5L331.5 717.5L157.2 543.2L157.2 296.8Z"/>
+<circle cx="454.7" cy="420.0" r="78.0" fill="url(#core)"/>
+<g fill="none" stroke="#f3eeff" stroke-opacity=".6" stroke-width="1.6"><circle cx="468.5" cy="386.7" r="40"/><circle cx="488.0" cy="406.2" r="40"/><circle cx="488.0" cy="433.8" r="40"/><circle cx="468.5" cy="453.3" r="40"/><circle cx="440.9" cy="453.3" r="40"/><circle cx="421.4" cy="433.8" r="40"/><circle cx="421.4" cy="406.2" r="40"/><circle cx="440.9" cy="386.7" r="40"/><circle cx="454.7" cy="420.0" r="77.0"/></g>
+</svg>
